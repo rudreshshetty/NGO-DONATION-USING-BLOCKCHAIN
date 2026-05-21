@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="form-page">
+    <div class="form-card">
+        <h2>Donor Registration</h2>
+        <form method="post" action="{{ url_for('register') }}">
+            <label for="name">Name</label>
+            <input type="text" id="name" name="name" required>
+
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" required>
+
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" required>
+
+            <label for="wallet_address">Wallet Address (optional)</label>
+            <input type="text" id="wallet_address" name="wallet_address">
+
+            <button type="submit" class="btn btn-primary">Create Donor Account</button>
+        </form>
+        <p class="form-note">Already have an account? <a href="{{ url_for('login') }}">Login</a></p>
+    </div>
+</div>
+{% endblock %}

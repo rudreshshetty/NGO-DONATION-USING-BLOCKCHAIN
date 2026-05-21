@@ -1,0 +1,120 @@
+/* Theme Customizer UI Styles */
+.theme-selector {
+    background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+    border-bottom: 2px solid #e5e7eb;
+    padding: 16px 0;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    position: relative;
+    z-index: 50;
+    transition: all 0.3s ease;
+}
+
+.theme-selector.collapsed {
+    max-height: 0;
+    overflow: hidden;
+    padding: 0;
+    border-bottom: none;
+    box-shadow: none;
+}
+
+.theme-selector-title {
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+    color: #374151;
+    margin-bottom: 12px;
+    letter-spacing: 0.3px;
+    text-transform: uppercase;
+}
+
+.theme-buttons {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 0 16px;
+    max-width: 1400px;
+    margin: 0 auto;
+}
+
+.theme-btn {
+    padding: 8px 16px;
+    border: 2px solid #e5e7eb;
+    background: #ffffff;
+    color: #374151;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+    letter-spacing: 0.2px;
+}
+
+.theme-btn:hover {
+    border-color: #d1d5db;
+    background: #f3f4f6;
+    transform: translateY(-2px);
+}
+
+.theme-btn.active {
+    border-color: #2563eb;
+    background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    font-weight: 600;
+}
+
+.theme-btn.active:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 6px 16px rgba(37, 99, 235, 0.4);
+}
+
+/* Mobile responsiveness */
+@media (max-width: 768px) {
+    .theme-buttons {
+        gap: 6px;
+        padding: 0 12px;
+    }
+
+    .theme-btn {
+        padding: 6px 12px;
+        font-size: 12px;
+    }
+
+    .theme-selector-title {
+        font-size: 12px;
+        margin-bottom: 10px;
+    }
+}
+
+/* Keyboard shortcut hint */
+.theme-selector::before {
+    content: '';
+}
+
+/* Tooltip for keyboard shortcut */
+.theme-selector-title::after {
+    content: ' (Ctrl+Shift+T to toggle)';
+    font-size: 11px;
+    font-weight: 400;
+    color: #9ca3af;
+    margin-left: 8px;
+}
+
+@media (max-width: 768px) {
+    .theme-selector-title::after {
+        display: none;
+    }
+}
+
+/* Hide theme selection bar entirely across all pages */
+.theme-selector {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: none !important;
+}

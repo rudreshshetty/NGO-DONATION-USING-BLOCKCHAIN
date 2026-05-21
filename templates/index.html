@@ -1,0 +1,50 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="hero home-hero">
+    <div class="container hero-content">
+        <div class="hero-text">
+            <h1>Transparent NGO Donation Tracking</h1>
+            <p>Donate, verify, and manage donation records with dedicated donor, NGO, and admin modules.</p>
+            <div class="hero-actions">
+                <a class="btn btn-primary glow-button" href="{{ url_for('register') }}">Initialize Protocol</a>
+                <a class="btn btn-secondary glass-button" href="{{ url_for('register_ngo') }}">Deploy NGO Node</a>
+            </div>
+        </div>
+        <div class="hero-cards">
+            <div class="module-card">
+                <h3>Donor Module</h3>
+                <p>Register/login, donate using UPI/Card or Ethereum, and track your donation history.</p>
+            </div>
+            <div class="module-card">
+                <h3>NGO Module</h3>
+                <p>Receive donations, upload bills, and report spending transparently.</p>
+            </div>
+            <div class="module-card">
+                <h3>Admin Module</h3>
+                <p>Verify NGOs, monitor activity, and manage users from one console.</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="section-bg">
+    <div class="container">
+        <h2>Project Capabilities</h2>
+        <div class="feature-grid">
+            <div class="feature-card">
+                <h3>Simple Registration</h3>
+                <p>Donors and NGOs can register independently with their own dashboards.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Donation Tracking</h3>
+                <p>Support both fiat payout simulation and Ethereum transaction proof.</p>
+            </div>
+            <div class="feature-card">
+                <h3>Proof Management</h3>
+                <p>NGOs can upload bills, attach receipts, and explain fund utilization.</p>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}

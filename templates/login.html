@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="login-panel-page">
+    <section class="login-panel" aria-label="Login panel">
+        <div class="login-panel__brand">
+            <div class="login-panel__brand-top">
+                <span class="login-panel__mark" aria-hidden="true">HG</span>
+                <div>
+                    <h1>HopeGive</h1>
+                    <p>NGO Donation Platform</p>
+                </div>
+            </div>
+
+            <div class="login-panel__message">
+                <span class="login-panel__eyebrow">Trusted donation tracking</span>
+                <h2>Every gift saves a life.</h2>
+                <p>Join donors, NGOs, and admins working together with transparent donation records.</p>
+            </div>
+
+            <div class="login-panel__stats" aria-label="Platform highlights">
+                <div>
+                    <strong>Secure</strong>
+                    <span>Role based access</span>
+                </div>
+                <div>
+                    <strong>Track</strong>
+                    <span>Donation history</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="login-panel__form">
+            <div class="login-panel__heading">
+                <span class="login-panel__eyebrow">Welcome back</span>
+                <h2>Login to your account</h2>
+                <p>Select your role and continue to your dashboard.</p>
+            </div>
+
+            <form method="post" action="{{ url_for('login') }}" class="login-form">
+                <input type="hidden" id="role" name="role" value="donor" required>
+
+                <div class="login-role-group" role="radiogroup" aria-label="Choose account role">
+                    <button class="login-role-card active" type="button" data-role="donor" role="radio" aria-checked="true">
+                        <span class="login-role-icon" aria-hidden="true">D</span>
+                        <span>Donor</span>
+                    </button>
+                    <button class="login-role-card" type="button" data-role="ngo" role="radio" aria-checked="false">
+                        <span class="login-role-icon" aria-hidden="true">N</span>
+                        <span>NGO</span>
+                    </button>
+                    <button class="login-role-card" type="button" data-role="admin" role="radio" aria-checked="false">
+                        <span class="login-role-icon" aria-hidden="true">A</span>
+                        <span>Admin</span>
+                    </button>
+                </div>
+
+                <label for="email">Email address</label>
+                <input type="email" id="email" name="email" placeholder="name@example.com" autocomplete="email" required>
+
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+
+                <button type="submit" class="btn btn-primary login-submit">Login</button>
+            </form>
+
+            <p class="login-panel__links">
+                New donor? <a href="{{ url_for('register') }}">Register</a>
+                <span aria-hidden="true">|</span>
+                NGO? <a href="{{ url_for('register_ngo') }}">Register NGO</a>
+            </p>
+        </div>
+    </section>
+</div>
+{% endblock %}

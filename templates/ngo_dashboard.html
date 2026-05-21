@@ -1,0 +1,890 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <!-- Sidebar -->
+        <aside class="sidebar" aria-label="NGO sidebar">
+            <div class="side-title">NGO Portal</div>
+            <nav>
+                <a class="active" href="{{ url_for('ngo_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('ngo_dashboard') }}#wallet">💼 Wallet</a>
+                <a href="{{ url_for('ngo_dashboard') }}#donations">💰 Donations</a>
+                <a href="{{ url_for('ngo_dashboard') }}#expenditure">📄 Expenditure</a>
+                <a href="{{ url_for('ngo_dashboard') }}#analytics">📊 Analytics</a>
+                <form method="post" action="{{ url_for('logout') }}" class="sidebar-logout-form">
+                    <button type="submit" class="btn btn-secondary sidebar-logout-btn">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <!-- Main Content -->
+        <div class="main-content">
+            <!-- Header Section -->
+            <div class="module-header">
+                <h2>NGO Dashboard</h2>
+                <p>Manage donations, track expenditures, and monitor NGO activity in one place.</p>
+            </div>
+
+            <!-- Green Info Box -->
+            <div class="info-box info-box-success">
+                <strong>📋 NGO Status:</strong> {{ ngo['ngo_name'] }} 
+                {% if ngo['verified'] %}
+                    <span class="status-badge verified">Verified ✓</span>
+                {% else %}
+                    <span class="status-badge pending">Pending Verification</span>
+                {% endif %}
+            </div>
+
+            <!-- Statistics Overview -->
+            <div class="stats-grid">
+                <div class="stat-card primary">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-content">
+                        <div class="stat-number">₹{{ "{:,}".format(donations|sum(attribute='amount')|int) if donations else 0 }}</div>
+                        <div class="stat-label">Total Donations</div>
+                        <span class="status-badge success">Live</span>
+                    </div>
+                </div>
+                <div class="stat-card success">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ donations|length if donations else 0 }}</div>
+                        <div class="stat-label">Total Donors</div>
+                        <span class="status-badge success">Active</span>
+                    </div>
+                </div>
+                <div class="stat-card info">
+                    <div class="stat-icon">📄</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ expenditures|length if expenditures else 0 }}</div>
+                        <div class="stat-label">Expenditure Proofs</div>
+                        <span class="status-badge info">Submitted</span>
+                    </div>
+                </div>
+                <div class="stat-card warning">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ 'Yes' if ngo['verified'] else 'No' }}</div>
+                        <div class="stat-label">Verified Status</div>
+                        {% if ngo['verified'] %}
+                            <span class="status-badge verified">Verified</span>
+                        {% else %}
+                            <span class="status-badge pending">Pending</span>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <!-- Wallet Summary -->
+            <div class="wallet-summary-grid">
+                <div class="wallet-card highlight-card">
+                    <div class="wallet-card-header">
+                        <h3>NGO Wallet Balance</h3>
+                        <p class="wallet-card-subtitle">Only completed donations count. Expenditures reduce the fiat balance.</p>
+                    </div>
+                    <div class="wallet-card-body">
+                        <div class="wallet-balance-row">
+                            <span>Fiat balance</span>
+                            <strong>₹{{ "{:,.2f}".format((fiat_balance|default(0))|round(2)) }}</strong>
+                        </div>
+                        <div class="wallet-balance-row">
+                            <span>Crypto balance</span>
+                            <strong>{{ "{:.4f}".format((crypto_balance|default(0))|round(4)) }} SepoliaETH</strong>
+                        </div>
+                        <div class="wallet-balance-note">
+                            Total completed donations received: ₹{{ "{:,.2f}".format((fiat_received|default(0))|round(2)) }} + {{ "{:.4f}".format((crypto_received|default(0))|round(4)) }} SepoliaETH.
+                            After expenses, available fiat balance is ₹{{ "{:,.2f}".format((fiat_balance|default(0))|round(2)) }}.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Donations Section -->
+            <div class="content-section" id="donations">
+                <div class="section-header">
+                    <div>
+                        <h3>Recent Donations Received</h3>
+                        <p class="section-subtitle">View all donations received by your NGO</p>
+                    </div>
+                </div>
+
+                {% if donations %}
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Donor Name</th>
+                                <th>Amount</th>
+                                <th>Payment Method</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for donation in donations %}
+                                <tr>
+                                    <td>{{ donation['donor_name'] }}</td>
+                                    <td>
+                                        {% if donation['payment_method'] == 'Ethereum' %}
+                                            {{ donation['amount'] }} SepoliaETH
+                                        {% else %}
+                                            ₹{{ "{:,}".format(donation['amount']|int) }}
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <span class="badge-method">{{ donation['payment_method'] }}</span>
+                                    </td>
+                                    <td>
+                                        <span class="status-badge {% if donation['status'] == 'completed' %}verified{% else %}pending{% endif %}">
+                                            {{ donation['status']|capitalize }}
+                                        </span>
+                                    </td>
+                                    <td>{{ donation['created_at'].strftime('%Y-%m-%d') }}</td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <div class="empty-state">
+                        <p>📭 No donations received yet. Share your NGO to start receiving donations!</p>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Wallet Section -->
+            <div class="content-section" id="wallet">
+                <div class="section-header">
+                    <h3>NGO Wallet Address</h3>
+                    <p class="section-subtitle">Manage your Ethereum wallet for crypto donations</p>
+                </div>
+
+                <div class="form-card">
+                    {% if ngo.get('wallet_address') %}
+                        <div class="wallet-preview">
+                            <strong>Current Wallet Address:</strong>
+                            <code>{{ ngo['wallet_address'] }}</code>
+                        </div>
+                    {% else %}
+                        <div class="form-hint-box">
+                            <p><strong>⚠️ No Wallet Address Set:</strong> Add an Ethereum wallet address to receive crypto donations.</p>
+                        </div>
+                    {% endif %}
+
+                    <form method="post" action="{{ url_for('ngo_update_wallet') }}">
+                        <label for="wallet_address">Ethereum Wallet Address</label>
+                        <input type="text" id="wallet_address" name="wallet_address" 
+                               value="{{ ngo.get('wallet_address', '') }}" 
+                               placeholder="0x..." 
+                               required>
+                        <p class="hint-text">Enter your Ethereum wallet address to receive SepoliaETH donations from donors using MetaMask.</p>
+                        <button type="submit" class="btn btn-primary">💾 Update Wallet</button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Expenditure Section -->
+            <div class="content-section" id="expenditure">
+                <div class="section-header">
+                    <h3>Upload Expenditure Proof</h3>
+                    <p class="section-subtitle">Submit bills and receipts for donations received</p>
+                </div>
+
+                <div class="form-card">
+                    <form method="post" action="{{ url_for('ngo_upload_proof') }}" enctype="multipart/form-data">
+                        <label for="donation_id">Donation</label>
+                        <select id="donation_id" name="donation_id" required>
+                            <option value="">Select a donation</option>
+                            {% for donation in donations %}
+                                <option value="{{ donation['_id'] }}">
+                                    {{ donation['_id'][:8] }} — ₹{{ donation['amount'] }} — {{ donation['ngo_name'] }} — {{ donation['status']|capitalize }}
+                                </option>
+                            {% endfor %}
+                        </select>
+
+                        <label for="amount_spent">Amount Spent (₹)</label>
+                        <input type="number" id="amount_spent" name="amount_spent" 
+                               step="0.01" placeholder="Enter amount" required>
+
+                        <label for="purpose">Purpose of Expenditure</label>
+                        <textarea id="purpose" name="purpose" 
+                                  placeholder="Describe how the donation was used"
+                                  required></textarea>
+
+                        <label for="bill_files">Upload Bill / Receipt</label>
+                        <input type="file" id="bill_files" name="bill_files" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple required>
+                        <p class="hint-text">Upload supporting documents (PDF, JPG, PNG, DOC, DOCX)</p>
+
+                        <button type="submit" class="btn btn-primary">📤 Upload Proof</button>
+                    </form>
+                </div>
+
+                <!-- Expenditure History -->
+                <div style="margin-top: 2rem;">
+                    <h4>Expenditure History</h4>
+                    {% if expenditures %}
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Donation ID</th>
+                                    <th>Amount Spent</th>
+                                    <th>Purpose</th>
+                                    <th>Bill File</th>
+                                    <th>Date Uploaded</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for expense in expenditures %}
+                                    <tr>
+                                        <td><strong>{{ expense['donation_id'] }}</strong></td>
+                                        <td>₹{{ "{:,}".format(expense['amount_spent']|int) }}</td>
+                                        <td>{{ expense['purpose'] }}</td>
+                                        <td>
+                                            {% set bill_name = expense.get('bill_file') or (expense.get('bill_files')[0] if expense.get('bill_files') else None) %}
+                                        {% if bill_name %}
+                                                <a href="{{ url_for('uploaded_file', filename=bill_name) }}" 
+                                                   target="_blank" class="btn btn-sm btn-secondary">📄 View</a>
+                                            {% else %}
+                                                <span class="text-muted">N/A</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ expense['created_at'].strftime('%Y-%m-%d') }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    {% else %}
+                        <div class="empty-state">
+                            <p>📭 No expenditure proofs uploaded yet.</p>
+                        </div>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Analytics Section -->
+            <div class="content-section" id="analytics">
+                <div class="section-header">
+                    <h3>Donation Analytics</h3>
+                    <p class="section-subtitle">Monitor your NGO's donation activity</p>
+                </div>
+
+                {% set total_donations = donations|length if donations else 0 %}
+                {% set crypto_donations = donations|selectattr('payment_method', 'equalto', 'Ethereum')|list %}
+                {% set fiat_donations = donations|selectattr('payment_method', 'equalto', 'UPI/Card')|list %}
+                {% set completed = donations|selectattr('status', 'equalto', 'completed')|list %}
+                {% set total_spent = expenditures|sum(attribute='amount_spent')|int if expenditures else 0 %}
+                {% set total_proofs = expenditures|length if expenditures else 0 %}
+                {% set completion_rate = ((completed|length / total_donations) * 100) if total_donations > 0 else 0 %}
+                {% set crypto_share = ((crypto_donations|length / total_donations) * 100) if total_donations > 0 else 0 %}
+                {% set fiat_share = ((fiat_donations|length / total_donations) * 100) if total_donations > 0 else 0 %}
+                {% set average_spent = (total_spent / total_proofs) if total_proofs > 0 else 0 %}
+
+                <div class="analytics-overview">
+                    <div class="analytics-overview-copy">
+                        <span class="eyebrow">Performance snapshot</span>
+                        <h4>Your donation flow at a glance</h4>
+                        <p>Track incoming donation mix, completion progress, and how consistently expenditure proof is being uploaded for donor visibility.</p>
+                    </div>
+                    <div class="analytics-kpis">
+                        <div class="analytics-kpi">
+                            <span class="analytics-kpi-label">Total Donations</span>
+                            <strong class="analytics-kpi-value">{{ total_donations }}</strong>
+                        </div>
+                        <div class="analytics-kpi">
+                            <span class="analytics-kpi-label">Completion</span>
+                            <strong class="analytics-kpi-value">{{ "%.1f"|format(completion_rate) }}%</strong>
+                        </div>
+                        <div class="analytics-kpi">
+                            <span class="analytics-kpi-label">Proofs Submitted</span>
+                            <strong class="analytics-kpi-value">{{ total_proofs }}</strong>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="analytics-grid">
+                    <div class="analytics-card analytics-card-hero">
+                        <div class="analytics-card-head">
+                            <div>
+                                <span class="analytics-card-tag">Donation mix</span>
+                                <h4>Donations by Method</h4>
+                            </div>
+                            <div class="analytics-card-total">{{ total_donations }}</div>
+                        </div>
+
+                        <div class="analytics-stack">
+                            <div class="analytics-row">
+                                <div class="analytics-row-main">
+                                    <span class="analytics-dot analytics-dot-crypto"></span>
+                                    <div>
+                                        <span class="label">Crypto Donations</span>
+                                        <span class="analytics-subvalue">Ethereum contributions</span>
+                                    </div>
+                                </div>
+                                <div class="analytics-row-side">
+                                    <span class="value">{{ crypto_donations|length }}</span>
+                                    <span class="analytics-percent">{{ "%.0f"|format(crypto_share) }}%</span>
+                                </div>
+                            </div>
+                            <div class="analytics-bar">
+                                <span class="analytics-bar-fill analytics-bar-fill-crypto" style="width: {{ "%.2f"|format(crypto_share) }}%;"></span>
+                            </div>
+                        </div>
+
+                        <div class="analytics-stack">
+                            <div class="analytics-row">
+                                <div class="analytics-row-main">
+                                    <span class="analytics-dot analytics-dot-fiat"></span>
+                                    <div>
+                                        <span class="label">Fiat Donations</span>
+                                        <span class="analytics-subvalue">UPI and card payments</span>
+                                    </div>
+                                </div>
+                                <div class="analytics-row-side">
+                                    <span class="value">{{ fiat_donations|length }}</span>
+                                    <span class="analytics-percent">{{ "%.0f"|format(fiat_share) }}%</span>
+                                </div>
+                            </div>
+                            <div class="analytics-bar">
+                                <span class="analytics-bar-fill analytics-bar-fill-fiat" style="width: {{ "%.2f"|format(fiat_share) }}%;"></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="analytics-card">
+                        <div class="analytics-card-head">
+                            <div>
+                                <span class="analytics-card-tag">Delivery health</span>
+                                <h4>Completion Rate</h4>
+                            </div>
+                        </div>
+
+                        <div class="completion-ring-wrap">
+                            <div class="completion-ring" style="--progress: {{ "%.2f"|format(completion_rate) }};">
+                                <div class="completion-ring-inner">
+                                    <strong>{{ "%.1f"|format(completion_rate) }}%</strong>
+                                    <span>completed</span>
+                                </div>
+                            </div>
+                            <div class="completion-summary">
+                                <div class="metric">
+                                    <span class="label">Completed</span>
+                                    <span class="value">{{ completed|length }}</span>
+                                </div>
+                                <div class="metric">
+                                    <span class="label">Remaining</span>
+                                    <span class="value">{{ total_donations - (completed|length) if total_donations > 0 else 0 }}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="analytics-card analytics-card-wide">
+                        <div class="analytics-card-head">
+                            <div>
+                                <span class="analytics-card-tag">Spending visibility</span>
+                                <h4>Expenditure Summary</h4>
+                            </div>
+                        </div>
+
+                        <div class="analytics-summary-grid">
+                            <div class="metric metric-card">
+                                <span class="label">Total Spent</span>
+                                <span class="value">INR {{ "{:,}".format(total_spent) }}</span>
+                            </div>
+                            <div class="metric metric-card">
+                                <span class="label">Proofs Submitted</span>
+                                <span class="value">{{ total_proofs }}</span>
+                            </div>
+                            <div class="metric metric-card">
+                                <span class="label">Average Per Proof</span>
+                                <span class="value">INR {{ "{:,}".format(average_spent|int) }}</span>
+                            </div>
+                        </div>
+
+                        <div class="analytics-footnote">
+                            Strong proof coverage helps donors understand how funds are being used and builds confidence in your updates.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</section>
+
+<style>
+/* Info Box Styling */
+.info-box {
+    padding: 16px 20px;
+    border-radius: 12px;
+    margin-bottom: 24px;
+    font-size: 15px;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    border-left: 4px solid;
+}
+
+.info-box-success {
+    background: #ecfdf5;
+    border-color: #10b981;
+    color: #047857;
+}
+
+/* Analytics Grid */
+.analytics-overview {
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    align-items: flex-start;
+    padding: 28px 30px;
+    margin-top: 12px;
+    margin-bottom: 22px;
+    border-radius: 24px;
+    background:
+        radial-gradient(circle at top right, rgba(59, 130, 246, 0.16), transparent 34%),
+        linear-gradient(135deg, #0f172a 0%, #172554 52%, #1d4ed8 100%);
+    color: #ffffff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.18);
+}
+
+.analytics-overview-copy {
+    max-width: 540px;
+}
+
+.eyebrow {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    background: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.92);
+    margin-bottom: 14px;
+}
+
+.analytics-overview h4 {
+    margin: 0 0 8px;
+    font-size: 28px;
+    line-height: 1.2;
+    color: #ffffff;
+}
+
+.analytics-overview p {
+    margin: 0;
+    max-width: 52ch;
+    color: rgba(255, 255, 255, 0.78);
+    line-height: 1.7;
+}
+
+.analytics-kpis {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(120px, 1fr));
+    gap: 14px;
+    width: min(420px, 100%);
+}
+
+.analytics-kpi {
+    padding: 18px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+}
+
+.analytics-kpi-label {
+    display: block;
+    margin-bottom: 10px;
+    color: rgba(255, 255, 255, 0.74);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.analytics-kpi-value {
+    display: block;
+    font-size: 28px;
+    line-height: 1;
+    color: #ffffff;
+}
+
+.analytics-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(320px, 1fr));
+    gap: 22px;
+    margin-top: 0;
+    align-items: stretch;
+}
+
+.analytics-card {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.08);
+    min-height: 100%;
+}
+
+.analytics-card-hero {
+    min-width: 0;
+}
+
+.analytics-card-wide {
+    grid-column: 1 / -1;
+}
+
+.analytics-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
+.analytics-card-tag {
+    display: inline-block;
+    margin-bottom: 10px;
+    color: #2563eb;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+}
+
+.analytics-card h4 {
+    color: #0f172a;
+    font-size: 22px;
+    font-weight: 700;
+    margin: 0;
+    letter-spacing: 0;
+}
+
+.analytics-card-total {
+    min-width: 64px;
+    height: 64px;
+    display: grid;
+    place-items: center;
+    border-radius: 20px;
+    background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 100%);
+    color: #1d4ed8;
+    font-size: 28px;
+    font-weight: 800;
+}
+
+.analytics-stack + .analytics-stack {
+    margin-top: 18px;
+}
+
+.analytics-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
+
+.analytics-row-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.analytics-row-side {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+.analytics-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 999px;
+    margin-top: 6px;
+    flex: 0 0 auto;
+}
+
+.analytics-dot-crypto {
+    background: linear-gradient(135deg, #8b5cf6 0%, #6366f1 100%);
+}
+
+.analytics-dot-fiat {
+    background: linear-gradient(135deg, #10b981 0%, #22c55e 100%);
+}
+
+.analytics-subvalue {
+    display: block;
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 13px;
+}
+
+.analytics-percent {
+    color: #475569;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.analytics-bar {
+    position: relative;
+    width: 100%;
+    height: 12px;
+    margin-top: 12px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    overflow: hidden;
+}
+
+.analytics-bar-fill {
+    display: block;
+    height: 100%;
+    min-width: 0;
+    border-radius: inherit;
+}
+
+.analytics-bar-fill-crypto {
+    background: linear-gradient(90deg, #8b5cf6 0%, #6366f1 100%);
+}
+
+.analytics-bar-fill-fiat {
+    background: linear-gradient(90deg, #10b981 0%, #22c55e 100%);
+}
+
+.completion-ring-wrap {
+    display: grid;
+    grid-template-columns: minmax(160px, 220px) minmax(180px, 1fr);
+    gap: 24px;
+    align-items: center;
+}
+
+.completion-ring {
+    --progress: 0;
+    width: 180px;
+    height: 180px;
+    border-radius: 50%;
+    background: conic-gradient(#2563eb calc(var(--progress) * 1%), #dbeafe 0);
+    display: grid;
+    place-items: center;
+    margin-inline: auto;
+    box-shadow: inset 0 0 0 1px rgba(37, 99, 235, 0.08);
+}
+
+.completion-ring-inner {
+    width: 132px;
+    height: 132px;
+    border-radius: 50%;
+    background: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.08);
+}
+
+.completion-ring-inner strong {
+    font-size: 32px;
+    color: #0f172a;
+    line-height: 1;
+}
+
+.completion-ring-inner span {
+    margin-top: 8px;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.completion-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    min-width: 0;
+    width: 100%;
+}
+
+.completion-summary .metric {
+    width: 100%;
+    min-width: 0;
+}
+
+.completion-summary .metric .label {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.completion-summary .metric .value {
+    flex: 0 0 auto;
+    min-width: 2ch;
+    max-width: 100%;
+    padding-left: 12px;
+}
+
+.analytics-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.metric {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.metric:last-child {
+    border-bottom: none;
+}
+
+.metric .label {
+    color: #475569;
+    font-size: 14px;
+    font-weight: 600;
+}
+
+.metric .value {
+    color: #0f172a;
+    font-size: 24px;
+    font-weight: 800;
+    text-align: right;
+}
+
+.metric-card {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: space-between;
+    min-height: 120px;
+    padding: 18px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.8);
+}
+
+.metric-card .label {
+    max-width: 16ch;
+    line-height: 1.5;
+}
+
+.metric-card .value {
+    width: 100%;
+    text-align: left;
+    margin-top: 18px;
+    font-size: 20px;
+}
+
+.analytics-footnote {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: #eff6ff;
+    color: #1e3a8a;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.badge-method {
+    display: inline-block;
+    padding: 4px 10px;
+    background: #dbeafe;
+    color: #0369a1;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: #6b7280;
+    background: #f9fafb;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 500;
+}
+
+.form-card {
+    background: white;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 24px;
+    margin-top: 16px;
+}
+
+.form-card form label {
+    margin-top: 16px;
+}
+
+.form-card form label:first-child {
+    margin-top: 0;
+}
+
+@media (max-width: 1100px) {
+    .analytics-overview {
+        flex-direction: column;
+    }
+
+    .analytics-kpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        width: 100%;
+    }
+
+    .analytics-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-card,
+    .analytics-card-hero,
+    .analytics-card-wide {
+        grid-column: auto;
+    }
+}
+
+@media (max-width: 720px) {
+    .analytics-overview {
+        padding: 22px;
+        border-radius: 20px;
+    }
+
+    .analytics-overview h4 {
+        font-size: 24px;
+    }
+
+    .analytics-kpis {
+        grid-template-columns: 1fr;
+    }
+
+    .completion-ring-wrap {
+        grid-template-columns: 1fr;
+    }
+
+    .analytics-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .completion-ring {
+        width: 160px;
+        height: 160px;
+    }
+
+    .completion-ring-inner {
+        width: 116px;
+        height: 116px;
+    }
+
+    .analytics-card {
+        padding: 20px;
+        border-radius: 20px;
+    }
+
+    .metric .value {
+        font-size: 20px;
+    }
+}
+</style>
+{% endblock %}

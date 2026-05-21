@@ -1,0 +1,5 @@
+--- Starting NGO Donation Tracker ---
+Connected to MongoDB: ngo_tracker
+Attempting to start Flask server on http://127.0.0.1:5001
+ * Serving Flask app 'app'
+ * Debug mode: on

@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard - NGO Donation Tracker</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <nav class="navbar">
+        <div class="container">
+            <h1 class="logo">NGO Donation Tracker</h1>
+            <ul class="nav-links">
+                <li><a href="/">Home</a></li>
+                <li><a href="/dashboard">Dashboard</a></li>
+                <li><span id="wallet-info">Not Connected</span></li>
+                <li><button id="connectWalletBtn" type="button" class="btn btn-primary">Connect Wallet</button></li>
+            </ul>
+        </div>
+    </nav>
+
+    <section class="dashboard">
+        <div class="container">
+            <h2>Donation Dashboard</h2>
+            
+            <div class="dashboard-grid">
+                <!-- Donations Section -->
+                <div class="dashboard-card">
+                    <h3>Make a Donation</h3>
+                    <form id="donationForm">
+                        <input type="text" placeholder="NGO ID" id="ngoId" required>
+                        <input type="number" placeholder="Amount (in ETH)" id="amount" required>
+                        <button type="submit" class="btn btn-primary">Donate</button>
+                    </form>
+                </div>
+
+                <!-- NGOs Section -->
+                <div class="dashboard-card">
+                    <h3>Available NGOs</h3>
+                    <div id="ngosList"></div>
+                </div>
+
+                <!-- Donation History -->
+                <div class="dashboard-card">
+                    <h3>Your Donations</h3>
+                    <div id="donationHistory"></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <p>&copy; 2026 NGO Donation Tracker. All rights reserved.</p>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/web3@1.10.0/dist/web3.min.js"></script>
+    <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,348 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <aside class="sidebar" aria-label="Admin sidebar">
+            <div class="side-title">Admin Console</div>
+            <nav>
+                <a href="{{ url_for('admin_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('admin_users') }}">👥 Users</a>
+                <a href="{{ url_for('admin_ngos') }}">🏢 NGOs</a>
+                <a href="{{ url_for('admin_donations') }}">💰 Donations</a>
+                <a href="{{ url_for('admin_verification') }}">✅ NGO Verification</a>
+                <a href="{{ url_for('admin_analytics') }}">📈 Analytics</a>
+                <a class="active" href="{{ url_for('admin_reports') }}">📄 Reports</a>
+                <a href="{{ url_for('admin_settings') }}">⚙ Settings</a>
+                <form method="post" action="{{ url_for('logout') }}" style="margin-top:0.25rem;">
+                    <button type="submit" class="btn btn-secondary" style="width:100%; border-radius:12px; border:1px solid rgba(255,255,255,0.08); padding:0.6rem 0.75rem;">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <div class="module-header">
+                <h2>Reports Center</h2>
+                <p>Generate and download comprehensive reports for the NGO donation platform.</p>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Total Donations</div>
+                        <span class="badge badge-success">Transactions</span>
+                    </div>
+                    <div class="kpi-value">{{ report_data.total_donations }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Total Amount</div>
+                        <span class="badge badge-success">Revenue</span>
+                    </div>
+                    <div class="kpi-value">₹{{ "%.0f"|format(report_data.total_amount) }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Verified NGOs</div>
+                        <span class="badge badge-success">Active</span>
+                    </div>
+                    <div class="kpi-value">{{ report_data.verified_ngos }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Total Users</div>
+                        <span class="badge badge-info">Community</span>
+                    </div>
+                    <div class="kpi-value">{{ report_data.total_users }}</div>
+                </div>
+            </div>
+
+            <div class="dashboard-card wide-card">
+                <h3>Platform Summary Report</h3>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 2rem;">
+                    <div style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                        <div style="font-size: 2rem; font-weight: bold; color: #007bff;">{{ report_data.total_donations }}</div>
+                        <div style="color: #6c757d;">Total Donations</div>
+                    </div>
+                    <div style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                        <div style="font-size: 2rem; font-weight: bold; color: #28a745;">₹{{ "%.0f"|format(report_data.total_amount) }}</div>
+                        <div style="color: #6c757d;">Total Amount Raised</div>
+                    </div>
+                    <div style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                        <div style="font-size: 2rem; font-weight: bold; color: #ffc107;">{{ report_data.verified_ngos }}</div>
+                        <div style="color: #6c757d;">Verified NGOs</div>
+                    </div>
+                    <div style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                        <div style="font-size: 2rem; font-weight: bold; color: #6f42c1;">{{ report_data.total_users }}</div>
+                        <div style="color: #6c757d;">Total Users</div>
+                    </div>
+                    <div style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                        <div style="font-size: 2rem; font-weight: bold; color: #dc3545;">{{ report_data.pending_ngos }}</div>
+                        <div style="color: #6c757d;">Pending NGOs</div>
+                    </div>
+                    <div style="text-align: center; padding: 1rem; background: #f8f9fa; border-radius: 8px;">
+                        <div style="font-size: 2rem; font-weight: bold; color: #17a2b8;">₹{{ "%.0f"|format(report_data.total_spent) }}</div>
+                        <div style="color: #6c757d;">Total Expenditures</div>
+                    </div>
+                </div>
+                
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" onclick="generateReport('summary')">
+                        📊 Generate Summary Report
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="generateReport('detailed')">
+                        📄 Generate Detailed Report
+                    </button>
+                    <button type="button" class="btn btn-info" onclick="generateReport('financial')">
+                        💰 Generate Financial Report
+                    </button>
+                </div>
+            </div>
+
+            <div class="dashboard-card wide-card">
+                <h3>Recent Activity Report</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                    <div>
+                        <h4>Recent Donations</h4>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Donor</th>
+                                    <th>NGO</th>
+                                    <th>Amount</th>
+                                    <th>Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for donation in donations[:10] %}
+                                    <tr>
+                                        <td>{{ donation['donor_name'] }}</td>
+                                        <td>{{ donation['ngo_name'] }}</td>
+                                        <td>
+                                            {% if donation['payment_method'] == 'Ethereum' %}
+                                                {{ donation['amount'] }} ETH
+                                            {% else %}
+                                                ₹{{ donation['amount'] }}
+                                            {% endif %}
+                                        </td>
+                                        <td>{{ donation['created_at'].strftime('%Y-%m-%d') if donation['created_at'] else 'N/A' }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div>
+                        <h4>Recent NGO Registrations</h4>
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>NGO Name</th>
+                                    <th>Email</th>
+                                    <th>Status</th>
+                                    <th>Registered</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for ngo in ngos[:10] %}
+                                    <tr>
+                                        <td>{{ ngo['ngo_name'] }}</td>
+                                        <td>{{ ngo['email'] }}</td>
+                                        <td>
+                                            <span class="badge {{ 'badge-success' if ngo['verified'] else 'badge-warning' }}">
+                                                {{ 'Verified' if ngo['verified'] else 'Pending' }}
+                                            </span>
+                                        </td>
+                                        <td>{{ ngo['created_at'].strftime('%Y-%m-%d') if ngo['created_at'] else 'N/A' }}</td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>Custom Report Generator</h3>
+                <form id="customReportForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                    <div>
+                        <label>Report Type</label>
+                        <select name="report_type" required>
+                            <option value="">Select Report Type</option>
+                            <option value="donations">Donations Report</option>
+                            <option value="ngos">NGOs Report</option>
+                            <option value="users">Users Report</option>
+                            <option value="expenditures">Expenditures Report</option>
+                            <option value="financial">Financial Summary</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Date Range</label>
+                        <select name="date_range">
+                            <option value="all">All Time</option>
+                            <option value="today">Today</option>
+                            <option value="week">This Week</option>
+                            <option value="month">This Month</option>
+                            <option value="year">This Year</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Format</label>
+                        <select name="format">
+                            <option value="csv">CSV</option>
+                            <option value="json">JSON</option>
+                            <option value="pdf">PDF</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>&nbsp;</label>
+                        <button type="submit" class="btn btn-primary">Generate Report</button>
+                    </div>
+                </form>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>Scheduled Reports</h3>
+                <div class="alert alert-info">
+                    <strong>📅 Scheduled Reports:</strong> Set up automatic report generation and delivery to stakeholders.
+                </div>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-secondary" onclick="setupScheduledReport()">
+                        ⏰ Schedule Weekly Report
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="setupScheduledReport()">
+                        📅 Schedule Monthly Report
+                    </button>
+                    <button type="button" class="btn btn-info" onclick="viewScheduledReports()">
+                        👁 View Scheduled Reports
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+const reportData = {{ report_data|tojson|safe }};
+const donations = {{ donations|tojson|safe }};
+const ngos = {{ ngos|tojson|safe }};
+const users = {{ users|tojson|safe }};
+const expenditures = {{ expenditures|tojson|safe }};
+
+function generateReport(type) {
+    let reportContent = '';
+    let filename = '';
+    
+    switch(type) {
+        case 'summary':
+            reportContent = generateSummaryReport();
+            filename = 'platform_summary_report.csv';
+            break;
+        case 'detailed':
+            reportContent = generateDetailedReport();
+            filename = 'platform_detailed_report.csv';
+            break;
+        case 'financial':
+            reportContent = generateFinancialReport();
+            filename = 'financial_report.csv';
+            break;
+    }
+    
+    downloadFile(reportContent, filename, 'text/csv');
+}
+
+function generateSummaryReport() {
+    let csv = 'Platform Summary Report\n';
+    csv += 'Generated,' + new Date().toISOString() + '\n\n';
+    csv += 'Metric,Value\n';
+    csv += 'Total Donations,' + reportData.total_donations + '\n';
+    csv += 'Total Amount Raised,' + reportData.total_amount + '\n';
+    csv += 'Verified NGOs,' + reportData.verified_ngos + '\n';
+    csv += 'Pending NGOs,' + reportData.pending_ngos + '\n';
+    csv += 'Total Users,' + reportData.total_users + '\n';
+    csv += 'Total Expenditures,' + reportData.total_expenditures + '\n';
+    csv += 'Total Spent,' + reportData.total_spent + '\n';
+    
+    return csv;
+}
+
+function generateDetailedReport() {
+    let csv = 'Detailed Platform Report\n';
+    csv += 'Generated,' + new Date().toISOString() + '\n\n';
+    
+    // Add donations section
+    csv += 'Donations\n';
+    csv += 'Donor,NGO,Amount,Method,Status,Date\n';
+    donations.forEach(donation => {
+        csv += `"${donation.donor_name}","${donation.ngo_name}",${donation.amount},${donation.payment_method},${donation.status},${donation.created_at}\n`;
+    });
+    
+    // Add NGOs section
+    csv += '\nNGOs\n';
+    csv += 'Name,Email,Verified,Created\n';
+    ngos.forEach(ngo => {
+        csv += `"${ngo.ngo_name}","${ngo.email}",${ngo.verified},${ngo.created_at}\n`;
+    });
+    
+    return csv;
+}
+
+function generateFinancialReport() {
+    let csv = 'Financial Report\n';
+    csv += 'Generated,' + new Date().toISOString() + '\n\n';
+    csv += 'Financial Summary\n';
+    csv += 'Total Donations,' + reportData.total_donations + '\n';
+    csv += 'Total Amount Raised,' + reportData.total_amount + '\n';
+    csv += 'Total Expenditures,' + reportData.total_expenditures + '\n';
+    csv += 'Total Spent,' + reportData.total_spent + '\n';
+    csv += 'Net Balance,' + (reportData.total_amount - reportData.total_spent) + '\n';
+    
+    return csv;
+}
+
+function downloadFile(content, filename, contentType) {
+    const blob = new Blob([content], { type: contentType });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+
+document.getElementById('customReportForm').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const formData = new FormData(this);
+    const reportType = formData.get('report_type');
+    const dateRange = formData.get('date_range');
+    const format = formData.get('format');
+    
+    // Generate custom report based on selections
+    alert(`Custom ${reportType} report for ${dateRange} in ${format} format - Feature coming soon!`);
+});
+
+function setupScheduledReport() {
+    alert('Scheduled reports feature coming soon! This will allow you to set up automatic report generation.');
+}
+
+function viewScheduledReports() {
+    alert('No scheduled reports configured yet.');
+}
+</script>
+
+<style>
+@media print {
+    .sidebar {
+        display: none !important;
+    }
+    .main-content {
+        margin-left: 0 !important;
+    }
+    .btn {
+        display: none !important;
+    }
+}
+</style>
+{% endblock %}

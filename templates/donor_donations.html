@@ -1,0 +1,424 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <aside class="sidebar" aria-label="Donor sidebar">
+            <div class="side-title">Donor Portal</div>
+            <nav>
+                <a class="active" href="{{ url_for('donor_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('donor_my_donations') }}">💝 My Donations</a>
+                <a href="{{ url_for('donor_receipts') }}">📜 Receipts</a>
+                <a href="{{ url_for('donor_saved_ngos') }}">❤️ Saved NGOs</a>
+                <a href="{{ url_for('donor_notifications') }}">🔔 Notifications</a>
+                <a href="{{ url_for('donor_settings') }}">⚙ Settings</a>
+                <form method="post" action="{{ url_for('logout') }}" class="sidebar-logout-form">
+                    <button type="submit" class="btn btn-secondary sidebar-logout-btn">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <div class="module-header">
+                <h2>My Donations</h2>
+                <p>Track your donation history and see the impact you're making.</p>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">📥</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ donations|length }}</div>
+                        <div class="stat-label">Total Donations</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ "%.0f"|format(donations|sum(attribute='amount')) if donations else '0' }}</div>
+                        <div class="stat-label">Total Amount</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🪙</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ donations|selectattr('payment_method', 'equalto', 'Ethereum')|list|length }}</div>
+                        <div class="stat-label">Crypto Donations</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ donations|selectattr('status', 'equalto', 'completed')|list|length }}</div>
+                        <div class="stat-label">Completed</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="donation-section">
+                <div class="section-header">
+                    <h3>Donation History</h3>
+                    <div class="filter-controls">
+                        <select class="filter-select" id="paymentFilter">
+                            <option value="">All Methods</option>
+                            <option value="UPI/Card">UPI/Card</option>
+                            <option value="Ethereum">Ethereum</option>
+                        </select>
+                        <select class="filter-select" id="statusFilter">
+                            <option value="">All Status</option>
+                            <option value="completed">Completed</option>
+                            <option value="pending">Pending</option>
+                        </select>
+                    </div>
+                </div>
+
+                {% if donations %}
+                    <div class="donation-grid">
+                        {% for donation in donations %}
+                        <div class="donation-card" data-method="{{ donation['payment_method'] }}" data-status="{{ donation['status'] }}">
+                            <div class="donation-header">
+                                <div class="donation-ngo">
+                                    <h4>{{ donation['ngo_name'] }}</h4>
+                                    <span class="status-badge {{ 'verified' if donation['status'] == 'completed' else 'pending' }}">{{ donation['status']|capitalize }}</span>
+                                </div>
+                                <div class="donation-amount">
+                                    <div class="amount-value">₹{{ donation['amount'] }}</div>
+                                    <span class="amount-label">{{ donation['payment_method'] }}</span>
+                                </div>
+                            </div>
+                            <div class="donation-details">
+                                <div class="detail-row">
+                                    <span class="detail-label">Date:</span>
+                                    <span class="detail-value">{{ donation['created_at'][:10] if donation['created_at'] else 'N/A' }}</span>
+                                </div>
+                                <div class="detail-row">
+                                    <span class="detail-label">ID:</span>
+                                    <span class="detail-value">{{ donation['_id'] }}</span>
+                                </div>
+                                {% if donation.get('transaction_hash') %}
+                                    <div class="detail-row">
+                                        <span class="detail-label">Transaction:</span>
+                                        <span class="transaction-hash">{{ donation['transaction_hash'][:10] }}...</span>
+                                    </div>
+                                {% endif %}
+                            </div>
+                            <div class="donation-actions">
+                                <button class="btn btn-primary btn-sm" onclick="viewDonationDetails('{{ donation['_id'] }}')">View Details</button>
+                                <button class="btn btn-secondary btn-sm" onclick="downloadReceipt('{{ donation['_id'] }}')">Receipt</button>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <div class="empty-icon">✨</div>
+                        <h3>No Donations Yet</h3>
+                        <p>Start making a difference by donating to verified NGOs.</p>
+                        <a href="{{ url_for('donor_dashboard') }}" class="btn btn-primary">Browse NGOs to Donate</a>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="quick-actions">
+                <h3>Quick Actions</h3>
+                <div class="action-buttons">
+                    <button class="action-btn primary" onclick="exportDonations()">Export All Donations</button>
+                    <button class="action-btn secondary" onclick="generateTaxReport()">Generate Tax Report</button>
+                    <button class="action-btn info" onclick="setRecurringDonation()">Set Recurring Donation</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.stat-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 16px;
+    padding: 1.5rem;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    transition: transform 0.3s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+
+.stat-icon {
+    font-size: 2.5rem;
+    opacity: 0.8;
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.stat-label {
+    font-size: 0.9rem;
+    opacity: 0.9;
+    margin-top: 0.25rem;
+}
+
+.donation-section {
+    background: white;
+    border-radius: 20px;
+    padding: 2rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+}
+
+.filter-controls {
+    display: flex;
+    gap: 1rem;
+}
+
+.filter-select {
+    padding: 0.5rem 1rem;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: white;
+    font-size: 0.9rem;
+}
+
+.donation-grid {
+    display: grid;
+    gap: 1rem;
+}
+
+.donation-card {
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    border: 1px solid #dbe5f0;
+    border-radius: 16px;
+    padding: 1.5rem;
+    transition: all 0.3s ease;
+    box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05);
+}
+
+.donation-card:hover {
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.1);
+    transform: translateY(-2px);
+}
+
+.donation-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.donation-ngo {
+    display: flex;
+    gap: 1rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.donation-ngo h4 {
+    margin: 0;
+    color: #0f172a;
+    font-size: 1.55rem;
+    font-weight: 800;
+}
+
+.donation-amount {
+    text-align: right;
+}
+
+.amount-value {
+    font-size: 1.5rem;
+    font-weight: bold;
+    color: #2d3748;
+}
+
+.amount-label {
+    display: block;
+    color: #475569;
+    font-size: 1rem;
+    font-weight: 600;
+    margin-top: 0.35rem;
+}
+
+.donation-details {
+    margin-bottom: 1rem;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 1rem;
+}
+
+.detail-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    align-items: flex-start;
+}
+
+.detail-label {
+    color: #475569;
+    font-size: 0.95rem;
+    font-weight: 700;
+    flex: 0 0 110px;
+}
+
+.detail-value {
+    color: #0f172a;
+    font-size: 0.95rem;
+    font-weight: 600;
+    text-align: right;
+    flex: 1 1 auto;
+    word-break: break-word;
+}
+
+.transaction-hash {
+    color: #1e3a8a;
+    font-family: monospace;
+    font-size: 0.9rem;
+    font-weight: 700;
+    text-align: right;
+    flex: 1 1 auto;
+    word-break: break-all;
+}
+
+.donation-actions {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 1rem;
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem 1rem;
+    border-radius: 20px;
+    background: #f8fafc;
+}
+
+.empty-icon {
+    font-size: 2.5rem;
+    margin-bottom: 1rem;
+}
+
+.quick-actions {
+    margin-top: 2rem;
+}
+
+.action-buttons {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.action-btn {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border: none;
+    padding: 1rem 1.25rem;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+.action-btn.secondary {
+    background: #334155;
+}
+
+.action-btn.info {
+    background: #2563eb;
+}
+
+.donation-card .status-badge {
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+}
+
+.donation-card .status-badge.pending {
+    background: #fff1f2;
+    color: #b42318;
+    border: 1px solid #fecdd3;
+}
+
+.donation-card .status-badge.verified {
+    background: #ecfdf3;
+    color: #027a48;
+    border: 1px solid #abefc6;
+}
+
+@media (max-width: 900px) {
+    .stats-grid,
+    .donation-grid,
+    .action-buttons {
+        grid-template-columns: 1fr;
+    }
+
+    .donation-header,
+    .detail-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .donation-amount,
+    .detail-value,
+    .transaction-hash {
+        text-align: left;
+    }
+}
+</style>
+
+<script>
+function viewDonationDetails(donationId) {
+    alert(`Viewing details for donation: ${donationId}`);
+}
+
+function downloadReceipt(donationId) {
+    alert(`Downloading receipt for donation: ${donationId}`);
+}
+
+function exportDonations() {
+    alert('Exporting all donations...');
+}
+
+function generateTaxReport() {
+    alert('Generating tax report...');
+}
+
+function setRecurringDonation() {
+    alert('Setting up recurring donation...');
+}
+
+function filterDonations() {
+    const paymentFilter = document.getElementById('paymentFilter').value;
+    const statusFilter = document.getElementById('statusFilter').value;
+    const cards = document.querySelectorAll('.donation-card');
+
+    cards.forEach(card => {
+        const method = card.dataset.method;
+        const status = card.dataset.status;
+        const paymentMatch = !paymentFilter || method === paymentFilter;
+        const statusMatch = !statusFilter || status === statusFilter;
+        card.style.display = paymentMatch && statusMatch ? 'block' : 'none';
+    });
+}
+
+document.getElementById('paymentFilter')?.addEventListener('change', filterDonations);
+document.getElementById('statusFilter')?.addEventListener('change', filterDonations);
+</script>
+
+{% endblock %}

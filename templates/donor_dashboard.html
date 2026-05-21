@@ -1,0 +1,577 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <aside class="sidebar" aria-label="Donor sidebar">
+            <div class="side-title">Donor Portal</div>
+            <nav>
+                <a class="active" href="{{ url_for('donor_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('donor_my_donations') }}">💝 My Donations</a>
+                <a href="{{ url_for('donor_receipts') }}">📜 Receipts</a>
+                <a href="{{ url_for('donor_saved_ngos') }}">❤️ Saved NGOs</a>
+                <a href="{{ url_for('donor_notifications') }}">🔔 Notifications</a>
+                <a href="{{ url_for('donor_settings') }}">⚙ Settings</a>
+                <form method="post" action="{{ url_for('logout') }}" class="sidebar-logout-form">
+                    <button type="submit" class="btn btn-secondary sidebar-logout-btn">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <div class="module-header">
+                <h2>Donor Dashboard</h2>
+                <p>Welcome back, {{ session['user']['name'] }}. Donate to trusted NGOs and track your history.</p>
+            </div>
+
+            {% set crypto_donations = donations|selectattr('payment_method', 'equalto', 'Ethereum')|list %}
+            {% set completed_donations = donations|selectattr('status', 'equalto', 'completed')|list %}
+
+            <!-- Statistics Overview -->
+            <div class="stats-grid">
+                <div class="stat-card primary">
+                    <div class="stat-icon">📈</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ total_donations|default(0) }}</div>
+                        <div class="stat-label">Total Donations</div>
+                    </div>
+                </div>
+                <div class="stat-card success">
+                    <div class="stat-icon">💰</div>
+                    <div class="stat-content">
+                        <div class="stat-number">₹{{ "%.0f"|format(total_amount|default(0)) }}</div>
+                        <div class="stat-label">Total Amount</div>
+                    </div>
+                </div>
+                <div class="stat-card info">
+                    <div class="stat-icon">🪙</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ crypto_donations|length }}</div>
+                        <div class="stat-label">Crypto Donations</div>
+                    </div>
+                </div>
+                <div class="stat-card warning">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ completed_donations|length }}</div>
+                        <div class="stat-label">Completed</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Donation Form Section -->
+            <div class="content-section">
+                <h3>Donate to an NGO</h3>
+                <p class="section-subtitle">Support a cause by contributing via traditional methods or Ethereum.</p>
+
+                <div class="wallet-status-bar">
+                    <div class="wallet-info-group">
+                        <span class="wallet-label">MetaMask Status:</span>
+                        <span id="wallet-info" class="wallet-value">Not connected</span>
+                    </div>
+                    <button type="button" class="btn btn-secondary btn-sm" id="connectWalletBtn">🔌 Connect Wallet</button>
+                </div>
+
+                <form id="donationForm" class="standard-form" method="post" action="{{ url_for('donor_donate') }}">
+                    <div class="form-grid">
+                        <label for="ngo_id">Select NGO</label>
+                        <select id="ngo_id" name="ngo_id" required>
+                            {% for ngo in ngos %}
+                                <option value="{{ ngo['_id'] }}" data-wallet="{{ ngo.get('wallet_address', '') }}">
+                                    {{ ngo['ngo_name'] }}{% if not ngo['verified'] %} (Pending){% endif %}{% if not ngo.get('wallet_address') %} - No wallet{% endif %}
+                                </option>
+                            {% endfor %}
+                        </select>
+                        
+                        <div class="form-hint-box">
+                            <p><strong>Note:</strong> NGOs without a registered wallet address cannot receive Ethereum donations.</p>
+                        </div>
+
+                        <div class="wallet-preview">
+                            <strong>Recipient Wallet:</strong>
+                            <code id="selectedNgoWalletInfo">Not set</code>
+                        </div>
+
+                        <label for="amount" id="amountLabel">Amount (INR)</label>
+                        <input type="number" id="amount" name="amount" step="0.01" min="0.01" placeholder="Example: 1000" required>
+                            <br><br>
+                        <label for="payment_method">Payment Method</label>
+                        <select id="payment_method" name="payment_method" required>
+                            <option value="UPI/Card">UPI/Card (Online Payment) </option>
+                            <option value="Ethereum">Ethereum (Crypto)</option>
+                        </select> <br> <br>
+
+                        <p class="input-hint" id="paymentHint">Enter the donation amount in Indian Rupees for UPI/Card.</p>
+                        
+                        <div class="payment-flow-card" id="fiatFlowCard">
+                            <div class="payment-flow-copy">
+                                <span class="payment-flow-tag">Fiat payment flow</span>
+                                <h4>UPI/Card checkout experience</h4>
+                                <p>When you choose UPI/Card, we create a payment order, open a checkout-style payment panel, verify the payment, then save the donation with a transaction reference.</p>
+                            </div>
+                            <div class="payment-flow-steps">
+                                <div class="flow-step"><span>1</span><p>Enter amount</p></div>
+                                <div class="flow-step"><span>2</span><p>Create order</p></div>
+                                <div class="flow-step"><span>3</span><p>Open UPI/Card checkout</p></div>
+                                <div class="flow-step"><span>4</span><p>Verify payment</p></div>
+                                <div class="flow-step"><span>5</span><p>Save donation</p></div>
+                            </div>
+                            <div class="gateway-pill-row">
+                                <button type="button" class="gateway-pill gateway-pill-action" data-action="start-fiat">Razorpay-ready flow</button>
+                                <button type="button" class="gateway-pill active" data-checkout-method="UPI">UPI</button>
+                                <button type="button" class="gateway-pill" data-checkout-method="Card">Cards</button>
+                                <button type="button" class="gateway-pill" data-checkout-method="Netbanking">Netbanking</button>
+                                <button type="button" class="gateway-pill" data-checkout-method="Wallet">Wallets</button>
+                            </div>
+                        </div>
+                         
+                        <input type="hidden" id="transaction_hash" name="transaction_hash">
+                        
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">💝 Confirm Donation</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="gateway-modal" id="fiatGatewayModal" aria-hidden="true">
+    <div class="gateway-modal-backdrop" data-close-fiat-modal="true"></div>
+    <div class="gateway-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="fiatModalTitle">
+        <div class="gateway-modal-head">
+            <div>
+                <span class="payment-flow-tag">Secure checkout</span>
+                <h3 id="fiatModalTitle">Razorpay-style Fiat Checkout</h3>
+            </div>
+            <button type="button" class="gateway-close" id="closeFiatModalBtn" aria-label="Close checkout">×</button>
+        </div>
+
+        <div class="gateway-order-summary">
+            <div>
+                <span class="summary-label">NGO</span>
+                <strong id="fiatSummaryNgo">-</strong>
+            </div>
+            <div>
+                <span class="summary-label">Amount</span>
+                <strong id="fiatSummaryAmount">INR 0</strong>
+            </div>
+            <div>
+                <span class="summary-label">Order ID</span>
+                <strong id="fiatSummaryOrder">-</strong>
+            </div>
+        </div>
+
+        <div class="gateway-methods">
+            <button type="button" class="gateway-method active" data-checkout-method="UPI">UPI Apps</button>
+            <button type="button" class="gateway-method" data-checkout-method="Card">Cards</button>
+            <button type="button" class="gateway-method" data-checkout-method="Netbanking">Netbanking</button>
+            <button type="button" class="gateway-method" data-checkout-method="Wallet">Wallets</button>
+        </div>
+
+        <div class="gateway-visual">
+            <div class="gateway-qr-card">
+                <div class="gateway-qr"></div>
+                <p>Scan or continue with your selected checkout option.</p>
+            </div>
+            <div class="gateway-status-list">
+                <div class="gateway-status-item is-active"><span>1</span><div><strong>Order created</strong><p>Backend generated a secure fiat order.</p></div></div>
+                <div class="gateway-status-item" id="gatewayStatusCheckout"><span>2</span><div><strong>Checkout opened</strong><p>UPI/Card payment options are ready.</p></div></div>
+                <div class="gateway-status-item" id="gatewayStatusVerify"><span>3</span><div><strong>Verification</strong><p>Payment will be verified before saving the donation.</p></div></div>
+            </div>
+        </div>
+
+        <div class="gateway-success-panel" id="gatewaySuccessPanel" hidden>
+            <h4>Payment successful</h4>
+            <p id="gatewaySuccessMessage">Your donation has been recorded successfully.</p>
+        </div>
+
+        <div class="gateway-modal-actions">
+            <button type="button" class="btn btn-secondary" id="cancelFiatPaymentBtn">Cancel</button>
+            <button type="button" class="btn btn-primary" id="completeFiatPaymentBtn">Complete UPI/Card Payment</button>
+        </div>
+    </div>
+</div>
+
+<style>
+.section-subtitle {
+    color: #64748b;
+    margin-bottom: 1.5rem;
+}
+
+.wallet-status-bar {
+    background: #f8fafc;
+    padding: 1rem;
+    border-radius: 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+    border: 1px solid #e2e8f0;
+}
+
+.wallet-label {
+    font-weight: 600;
+    margin-right: 0.5rem;
+}
+
+.wallet-value {
+    font-family: monospace;
+    color: #2563eb;
+}
+
+.standard-form {
+    max-width: 600px;
+}
+
+.form-hint-box {
+    background: #fff9eb;
+    border-left: 4px solid #f59e0b;
+    padding: 0.75rem 1rem;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+}
+
+.wallet-preview {
+    margin-bottom: 1.5rem;
+    font-size: 0.9rem;
+}
+
+.input-hint {
+    font-size: 0.85rem;
+    color: #64748b;
+    margin-top: -0.5rem;
+    margin-bottom: 1rem;
+}
+
+.payment-flow-card {
+    margin: 1rem 0 1.5rem;
+    padding: 1.25rem;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #eff6ff 0%, #f5f3ff 100%);
+    border: 1px solid #c7d2fe;
+}
+
+.payment-flow-copy h4 {
+    margin: 0.35rem 0 0.45rem;
+    color: #0f172a;
+    font-size: 1.15rem;
+}
+
+.payment-flow-copy p {
+    margin: 0;
+    color: #475569;
+    line-height: 1.6;
+}
+
+.payment-flow-tag {
+    display: inline-flex;
+    padding: 0.32rem 0.65rem;
+    border-radius: 999px;
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.payment-flow-steps {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 0.85rem;
+    margin-top: 1rem;
+}
+
+.flow-step {
+    padding: 0.9rem;
+    border-radius: 14px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid rgba(148, 163, 184, 0.18);
+}
+
+.flow-step span {
+    display: inline-grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 999px;
+    background: #2563eb;
+    color: white;
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.flow-step p {
+    margin: 0.75rem 0 0;
+    color: #334155;
+    font-size: 0.92rem;
+    font-weight: 600;
+    line-height: 1.45;
+}
+
+.gateway-pill-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+}
+
+.gateway-pill {
+    padding: 0.5rem 0.8rem;
+    border-radius: 999px;
+    background: #ffffff;
+    border: 1px solid #dbeafe;
+    color: #475569;
+    font-size: 0.84rem;
+    font-weight: 600;
+}
+
+.gateway-pill.active {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+}
+
+.gateway-modal {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+}
+
+.gateway-modal.is-open {
+    display: flex;
+}
+
+.gateway-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, 0.62);
+    backdrop-filter: blur(4px);
+}
+
+.gateway-modal-dialog {
+    position: relative;
+    width: min(760px, calc(100vw - 2rem));
+    max-height: calc(100vh - 2rem);
+    overflow: auto;
+    border-radius: 24px;
+    background: #ffffff;
+    padding: 1.5rem;
+    box-shadow: 0 30px 80px rgba(15, 23, 42, 0.26);
+}
+
+.gateway-modal-head {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.gateway-modal-head h3 {
+    margin: 0.5rem 0 0;
+    color: #0f172a;
+    font-size: 1.5rem;
+}
+
+.gateway-close {
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    border: 1px solid #dbeafe;
+    background: white;
+    color: #334155;
+    font-size: 1.4rem;
+    cursor: pointer;
+}
+
+.gateway-order-summary {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.gateway-order-summary > div {
+    padding: 1rem;
+    border-radius: 16px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.summary-label {
+    display: block;
+    margin-bottom: 0.45rem;
+    color: #64748b;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+}
+
+.gateway-order-summary strong {
+    color: #0f172a;
+    font-size: 1rem;
+}
+
+.gateway-methods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.gateway-method {
+    padding: 0.8rem 1rem;
+    border-radius: 14px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.gateway-method.active {
+    background: #eff6ff;
+    border-color: #2563eb;
+    color: #1d4ed8;
+}
+
+.gateway-visual {
+    display: grid;
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.gateway-qr-card {
+    padding: 1rem;
+    border-radius: 20px;
+    background: linear-gradient(180deg, #f8fafc 0%, #eef2ff 100%);
+    border: 1px solid #dbeafe;
+    text-align: center;
+}
+
+.gateway-qr {
+    width: 170px;
+    height: 170px;
+    margin: 0 auto 0.85rem;
+    border-radius: 16px;
+    background:
+        linear-gradient(90deg, rgba(15, 23, 42, 0.12) 10%, transparent 10%) 0 0 / 22px 22px,
+        linear-gradient(rgba(15, 23, 42, 0.12) 10%, transparent 10%) 0 0 / 22px 22px,
+        #ffffff;
+    border: 10px solid #ffffff;
+    box-shadow: inset 0 0 0 1px #dbeafe;
+}
+
+.gateway-qr-card p {
+    margin: 0;
+    color: #475569;
+    font-size: 0.92rem;
+    line-height: 1.55;
+}
+
+.gateway-status-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.85rem;
+}
+
+.gateway-status-item {
+    display: flex;
+    gap: 0.9rem;
+    padding: 1rem;
+    border-radius: 18px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.gateway-status-item span {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: #e2e8f0;
+    color: #334155;
+    font-size: 0.9rem;
+    font-weight: 700;
+    flex: 0 0 auto;
+}
+
+.gateway-status-item strong {
+    display: block;
+    color: #0f172a;
+    margin-bottom: 0.25rem;
+}
+
+.gateway-status-item p {
+    margin: 0;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+.gateway-status-item.is-active {
+    border-color: #93c5fd;
+    background: #eff6ff;
+}
+
+.gateway-status-item.is-active span {
+    background: #2563eb;
+    color: white;
+}
+
+.gateway-success-panel {
+    padding: 1rem 1.1rem;
+    border-radius: 18px;
+    margin-bottom: 1rem;
+    background: #ecfdf3;
+    border: 1px solid #abefc6;
+}
+
+.gateway-success-panel h4 {
+    margin: 0 0 0.35rem;
+    color: #027a48;
+}
+
+.gateway-success-panel p {
+    margin: 0;
+    color: #166534;
+    line-height: 1.6;
+}
+
+.gateway-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 0.75rem;
+}
+
+@media (max-width: 720px) {
+    .wallet-status-bar {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+    }
+
+    .gateway-order-summary,
+    .gateway-visual {
+        grid-template-columns: 1fr;
+    }
+
+    .gateway-modal-actions {
+        flex-direction: column;
+    }
+
+    .gateway-methods {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+}
+</style>
+{% endblock %}

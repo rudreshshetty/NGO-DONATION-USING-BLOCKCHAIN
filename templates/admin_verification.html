@@ -1,0 +1,172 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <aside class="sidebar" aria-label="Admin sidebar">
+            <div class="side-title">Admin Console</div>
+            <nav>
+                <a href="{{ url_for('admin_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('admin_users') }}">👥 Users</a>
+                <a href="{{ url_for('admin_ngos') }}">🏢 NGOs</a>
+                <a href="{{ url_for('admin_donations') }}">💰 Donations</a>
+                <a class="active" href="{{ url_for('admin_verification') }}">✅ NGO Verification</a>
+                <a href="{{ url_for('admin_analytics') }}">📈 Analytics</a>
+                                <a href="{{ url_for('admin_settings') }}">⚙ Settings</a>
+                <form method="post" action="{{ url_for('logout') }}" style="margin-top:0.25rem;">
+                    <button type="submit" class="btn btn-secondary" style="width:100%; border-radius:12px; border:1px solid rgba(255,255,255,0.08); padding:0.6rem 0.75rem;">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <div class="module-header">
+                <h2>NGO Verification</h2>
+                <p>Review and verify pending NGO applications.</p>
+            </div>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Pending Verification</div>
+                        <span class="badge badge-warning">Review</span>
+                    </div>
+                    <div class="kpi-value">{{ ngos|length }}</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Verified Today</div>
+                        <span class="badge badge-success">Today</span>
+                    </div>
+                    <div class="kpi-value">0</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Total Verified</div>
+                        <span class="badge badge-success">All Time</span>
+                    </div>
+                    <div class="kpi-value">0</div>
+                </div>
+                <div class="kpi-card">
+                    <div class="kpi-top">
+                        <div class="kpi-label">Approval Rate</div>
+                        <span class="badge badge-info">Stats</span>
+                    </div>
+                    <div class="kpi-value">100%</div>
+                </div>
+            </div>
+
+            {% if ngos|length == 0 %}
+                <div class="dashboard-card" style="text-align: center; padding: 3rem;">
+                    <div style="font-size: 3rem; margin-bottom: 1rem;">✅</div>
+                    <h3>All NGOs Verified!</h3>
+                    <p style="color: #6c757d; margin-bottom: 2rem;">There are no NGOs waiting for verification at this time.</p>
+                    <a href="{{ url_for('admin_ngos') }}" class="btn btn-primary">View All NGOs</a>
+                </div>
+            {% else %}
+                <div class="dashboard-card wide-card">
+                    <h3>Pending NGO Verifications</h3>
+                    <div class="alert alert-info" style="margin-bottom: 1rem;">
+                        <strong>📋 Verification Guidelines:</strong> Review each NGO's information carefully before approving.
+                    </div>
+                    
+                    {% for ngo in ngos %}
+                    <div class="verification-item" style="border: 1px solid #dee2e6; border-radius: 8px; padding: 1.5rem; margin-bottom: 1.5rem; background: #f8f9fa;">
+                        <div style="display: grid; grid-template-columns: 1fr auto; gap: 2rem; align-items: start;">
+                            <div>
+                                <h4 style="margin: 0 0 1rem 0; color: #0f172a;">{{ ngo['ngo_name'] }}</h4>
+                                
+                                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-bottom: 1rem;">
+                                    <div>
+                                        <strong>Email:</strong><br>
+                                        <span style="color: #6c757d;">{{ ngo['email'] }}</span>
+                                    </div>
+                                    <div>
+                                        <strong>Wallet Address:</strong><br>
+                                        {% if ngo.get('wallet_address') %}
+                                            <code>{{ ngo['wallet_address'] }}</code>
+                                        {% else %}
+                                            <span style="color: #6c757d;">Not provided</span>
+                                        {% endif %}
+                                    </div>
+                                    <div>
+                                        <strong>Applied On:</strong><br>
+                                        <span style="color: #6c757d;">{{ ngo['created_at'].strftime('%Y-%m-%d') if ngo['created_at'] else 'N/A' }}</span>
+                                    </div>
+                                </div>
+                                
+                                <div>
+                                    <strong>Description:</strong><br>
+                                    <p style="color: #6c757d; margin: 0.5rem 0;">{{ ngo.get('description', 'No description provided') }}</p>
+                                </div>
+                            </div>
+                            
+                            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                                <form method="post" action="{{ url_for('admin_verify_ngo', ngo_id=ngo['_id']) }}" style="display: inline;">
+                                    <button type="submit" class="btn btn-success" style="min-width: 120px;">
+                                        ✅ Approve
+                                    </button>
+                                </form>
+                                <form method="post" action="{{ url_for('admin_delete_ngo', ngo_id=ngo['_id']) }}" onsubmit="return confirm('Are you sure you want to reject this NGO application?')" style="display: inline;">
+                                    <button type="submit" class="btn btn-danger" style="min-width: 120px;">
+                                        ❌ Reject
+                                    </button>
+                                </form>
+                                <button type="button" class="btn btn-secondary" onclick="viewDetails('{{ ngo['_id'] }}')" style="min-width: 120px;">
+                                    👁 View Details
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Bulk Actions</h3>
+                    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                        <button type="button" class="btn btn-success" onclick="approveAll()">
+                            ✅ Approve All
+                        </button>
+                        <button type="button" class="btn btn-warning" onclick="requestMoreInfo()">
+                            📧 Request More Info
+                        </button>
+                        <a href="{{ url_for('admin_ngos') }}" class="btn btn-secondary">
+                            🏢 View All NGOs
+                        </a>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</section>
+
+<script>
+function viewDetails(ngoId) {
+    // This could open a modal with more detailed information
+    alert('Detailed view feature coming soon! NGO ID: ' + ngoId);
+}
+
+function approveAll() {
+    if (confirm('Are you sure you want to approve all pending NGOs?')) {
+        // Submit all verification forms
+        const forms = document.querySelectorAll('form[action*="verify-ngo"]');
+        forms.forEach(form => form.submit());
+    }
+}
+
+function requestMoreInfo() {
+    alert('Email template feature coming soon! This will allow you to request additional information from NGOs.');
+}
+</script>
+
+<style>
+.verification-item {
+    transition: all 0.3s ease;
+}
+
+.verification-item:hover {
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    transform: translateY(-2px);
+}
+</style>
+{% endblock %}

@@ -1,0 +1,555 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <aside class="sidebar" aria-label="Donor sidebar">
+            <div class="side-title">Donor Portal</div>
+            <nav>
+                <a href="{{ url_for('donor_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('donor_my_donations') }}">💝 My Donations</a>
+                <a href="{{ url_for('donor_receipts') }}">📜 Receipts</a>
+                <a class="active" href="{{ url_for('donor_saved_ngos') }}">❤️ Saved NGOs</a>
+                <a href="{{ url_for('donor_notifications') }}">🔔 Notifications</a>
+                <form method="post" action="{{ url_for('logout') }}" style="margin-top:0.25rem;">
+                    <button type="submit" class="btn btn-secondary" style="width:100%; border-radius:12px; border:1px solid rgba(255,255,255,0.08); padding:0.6rem 0.75rem;">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <!-- NGO Statistics -->
+            <div class="stats-grid">
+                <div class="stat-card primary">
+                    <div class="stat-icon">❤️</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ ngos|length }}</div>
+                        <div class="stat-label">Saved NGOs</div>
+                    </div>
+                </div>
+                <div class="stat-card success">
+                    <div class="stat-icon">✅</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ verified_count }}</div>
+                        <div class="stat-label">Verified</div>
+                    </div>
+                </div>
+                <div class="stat-card info">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-content">
+                        <div class="stat-number">₹{{ "%.0f"|format(total_saved_donated) }}</div>
+                        <div class="stat-label">Total Donated</div>
+                    </div>
+                </div>
+                <div class="stat-card warning">
+                    <div class="stat-icon">🎯</div>
+                    <div class="stat-content">
+                        <div class="stat-number">{{ impact_score }}</div>
+                        <div class="stat-label">Impact Score</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Saved NGOs Grid -->
+            <div class="content-section">
+                <div class="section-header">
+                    <h3>🏢 Your Saved NGOs</h3>
+                    <div class="view-controls">
+                        <button class="view-btn active" data-view="grid">🔲 Grid</button>
+                        <button class="view-btn" data-view="list">📋 List</button>
+                    </div>
+                </div>
+
+                {% if ngos|length > 0 %}
+                    <div class="ngo-grid" id="ngoGrid">
+                        {% for ngo in ngos %}
+                            <div class="ngo-card">
+                                <div class="ngo-header">
+                                    <div class="ngo-avatar">
+                                        <span>{{ ngo['ngo_name'][:2].upper() }}</span>
+                                    </div>
+                                    <div class="ngo-status">
+                                        <span class="status-badge {{ 'verified' if ngo['verified'] else 'pending' }}">
+                                            {{ '✅ Verified' if ngo['verified'] else '⏳ Pending' }}
+                                        </span>
+                                    </div>
+                                </div>
+                                
+                                <div class="ngo-content">
+                                    <h4>{{ ngo['ngo_name'] }}</h4>
+                                    <p class="ngo-description">{{ ngo.get('description', 'No description available')[:120] }}{% if ngo.get('description') and ngo['description']|length > 120 %}...{% endif %}</p>
+                                    
+                                    <div class="ngo-stats">
+                                        <div class="stat-item">
+                                            <span class="stat-label">Email:</span>
+                                            <span class="stat-value">{{ ngo['email'] }}</span>
+                                        </div>
+                                        <div class="stat-item">
+                                            <span class="stat-label">Total Donated:</span>
+                                            <span class="stat-value">₹{{ "%.0f"|format(ngo.get('total_donated', 0)) }}</span>
+                                        </div>
+                                        <div class="stat-item">
+                                            <span class="stat-label">Member Since:</span>
+                                            <span class="stat-value">{{ (ngo.get('created_at')|string)[:7] if ngo.get('created_at') else 'N/A' }}</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="ngo-actions">
+                                    <button class="action-btn primary" onclick="donateToNGO('{{ ngo['_id'] }}')">
+                                        💝 Donate Again
+                                    </button>
+                                    <button class="action-btn secondary" onclick="viewNGODetails('{{ ngo['_id'] }}')">
+                                        👁 View Details
+                                    </button>
+                                    <button class="action-btn danger" onclick="removeSavedNGO('{{ ngo['_id'] }}')">
+                                        🗑️ Remove
+                                    </button>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <div class="empty-state">
+                        <div class="empty-icon">❤️</div>
+                        <h3>No Saved NGOs Yet</h3>
+                        <p>Start donating to NGOs and they'll appear here for quick access!</p>
+                        <a href="{{ url_for('donor_dashboard') }}" class="btn btn-primary">
+                            🎯 Browse NGOs to Donate
+                        </a>
+                    </div>
+                {% endif %}
+            </div>
+
+            <!-- Quick Actions -->
+            <div class="quick-actions">
+                <h3>🚀 Quick Actions</h3>
+                <div class="action-buttons">
+                    <button class="action-btn primary" onclick="exportSavedNGOs()">
+                        📊 Export Saved NGOs
+                    </button>
+                    <button class="action-btn secondary" onclick="compareNGOs()">
+                        ⚖️ Compare NGOs
+                    </button>
+                    <button class="action-btn info" onclick="setReminders()">
+                        ⏰ Set Donation Reminders
+                    </button>
+                </div>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="content-section">
+                <h3>🔍 Recommended NGOs</h3>
+                <div class="recommendation-grid">
+                    <div class="recommendation-card">
+                        <div class="rec-avatar">🌍</div>
+                        <h4>Environmental Foundation</h4>
+                        <p>Focused on climate action and sustainability</p>
+                        <button class="btn btn-outline">Learn More</button>
+                    </div>
+                    <div class="recommendation-card">
+                        <div class="rec-avatar">🎓</div>
+                        <h4>Education First</h4>
+                        <p>Providing quality education to underprivileged children</p>
+                        <button class="btn btn-outline">Learn More</button>
+                    </div>
+                    <div class="recommendation-card">
+                        <div class="rec-avatar">🏥</div>
+                        <h4>Health for All</h4>
+                        <p>Medical assistance and healthcare initiatives</p>
+                        <button class="btn btn-outline">Learn More</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<style>
+/* Saved NGOs Page Styles */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.stat-card {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 16px;
+    padding: 1.5rem;
+    color: white;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+    transition: transform 0.3s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-5px);
+}
+
+.stat-card.primary { background: linear-gradient(135deg, #e91e63 0%, #f06292 100%); }
+.stat-card.success { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); }
+.stat-card.info { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+.stat-card.warning { background: linear-gradient(135deg, #fa709a 0%, #fee140 100%); }
+
+.stat-icon {
+    font-size: 2.5rem;
+    opacity: 0.8;
+}
+
+.stat-number {
+    font-size: 2rem;
+    font-weight: bold;
+    line-height: 1;
+}
+
+.stat-label {
+    font-size: 0.9rem;
+    opacity: 0.9;
+    margin-top: 0.25rem;
+}
+
+.content-section {
+    background: white;
+    border-radius: 20px;
+    padding: 2rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    margin-bottom: 2rem;
+}
+
+.section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.view-controls {
+    display: flex;
+    gap: 0.5rem;
+}
+
+.view-btn {
+    padding: 0.5rem 1rem;
+    border: 1px solid #e2e8f0;
+    background: white;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.view-btn.active {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    border-color: #667eea;
+}
+
+.ngo-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.5rem;
+}
+
+.ngo-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    padding: 1.5rem;
+    transition: all 0.3s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+.ngo-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: linear-gradient(90deg, #667eea, #764ba2);
+}
+
+.ngo-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.1);
+}
+
+.ngo-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+}
+
+.ngo-avatar {
+    width: 56px;
+    height: 56px;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    font-weight: bold;
+    color: white;
+}
+
+.status-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.status-badge.verified {
+    background: #c6f6d5;
+    color: #22543d;
+}
+
+.status-badge.pending {
+    background: #fed7d7;
+    color: #742a2a;
+}
+
+.ngo-content h4 {
+    margin: 0 0 0.5rem 0;
+    color: #1a202c;
+    font-size: 1.1rem;
+}
+
+.ngo-description {
+    color: #718096;
+    font-size: 0.9rem;
+    margin-bottom: 1rem;
+    line-height: 1.5;
+}
+
+.ngo-stats {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.stat-item {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+}
+
+.stat-label {
+    color: #718096;
+}
+
+.stat-value {
+    color: #2d3748;
+    font-weight: 600;
+}
+
+.ngo-actions {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
+.action-btn {
+    padding: 0.5rem 1rem;
+    border: none;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    flex: 1;
+    min-width: 100px;
+}
+
+.action-btn.primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+}
+
+.action-btn.secondary {
+    background: #e2e8f0;
+    color: #4a5568;
+}
+
+.action-btn.danger {
+    background: #fed7d7;
+    color: #742a2a;
+}
+
+.action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.empty-state {
+    text-align: center;
+    padding: 3rem;
+    color: #718096;
+}
+
+.empty-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+}
+
+.quick-actions {
+    background: white;
+    border-radius: 20px;
+    padding: 2rem;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+    margin-bottom: 2rem;
+}
+
+.action-buttons {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.recommendation-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.recommendation-card {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 1.5rem;
+    text-align: center;
+    transition: all 0.3s ease;
+}
+
+.recommendation-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+}
+
+.rec-avatar {
+    width: 48px;
+    height: 48px;
+    background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    margin: 0 auto 1rem;
+}
+
+.recommendation-card h4 {
+    margin: 0 0 0.5rem 0;
+    color: #1a202c;
+}
+
+.recommendation-card p {
+    color: #718096;
+    font-size: 0.85rem;
+    margin-bottom: 1rem;
+}
+
+.btn-outline {
+    background: transparent;
+    border: 1px solid #667eea;
+    color: #667eea;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.btn-outline:hover {
+    background: #667eea;
+    color: white;
+}
+
+@media (max-width: 768px) {
+    .stats-grid {
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 1rem;
+    }
+    
+    .section-header {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .ngo-grid {
+        grid-template-columns: 1fr;
+        gap: 1rem;
+    }
+    
+    .ngo-actions {
+        flex-direction: column;
+    }
+    
+    .action-btn {
+        min-width: auto;
+    }
+    
+    .recommendation-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<script>
+function donateToNGO(ngoId) {
+    window.location.href = `/donor/dashboard?ngo=${ngoId}`;
+}
+
+function viewNGODetails(ngoId) {
+    alert(`Viewing details for NGO: ${ngoId}`);
+}
+
+function removeSavedNGO(ngoId) {
+    if (confirm('Are you sure you want to remove this NGO from your saved list?')) {
+        alert(`Removing NGO: ${ngoId}`);
+    }
+}
+
+function exportSavedNGOs() {
+    alert('Exporting saved NGOs...');
+}
+
+function compareNGOs() {
+    alert('Comparing NGOs feature coming soon!');
+}
+
+function setReminders() {
+    alert('Setting donation reminders...');
+}
+
+// View toggle functionality
+document.querySelectorAll('.view-btn').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+        this.classList.add('active');
+        
+        const view = this.dataset.view;
+        const grid = document.getElementById('ngoGrid');
+        
+        if (view === 'list') {
+            grid.style.gridTemplateColumns = '1fr';
+        } else {
+            grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(320px, 1fr))';
+        }
+    });
+});
+</script>
+    </div>
+</div>
+</section>
+{% endblock %}

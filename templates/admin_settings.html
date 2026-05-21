@@ -1,0 +1,351 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <aside class="sidebar" aria-label="Admin sidebar">
+            <div class="side-title">Admin Console</div>
+            <nav>
+                <a href="{{ url_for('admin_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('admin_users') }}">👥 Users</a>
+                <a href="{{ url_for('admin_ngos') }}">🏢 NGOs</a>
+                <a href="{{ url_for('admin_donations') }}">💰 Donations</a>
+                <a href="{{ url_for('admin_verification') }}">✅ NGO Verification</a>
+                <a href="{{ url_for('admin_analytics') }}">📈 Analytics</a>
+                                <a class="active" href="{{ url_for('admin_settings') }}">⚙ Settings</a>
+                <form method="post" action="{{ url_for('logout') }}" style="margin-top:0.25rem;">
+                    <button type="submit" class="btn btn-secondary" style="width:100%; border-radius:12px; border:1px solid rgba(255,255,255,0.08); padding:0.6rem 0.75rem;">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <div class="module-header">
+                <h2>System Settings</h2>
+                <p>Configure system-wide settings and preferences for the NGO donation platform.</p>
+            </div>
+
+            <form method="post" action="{{ url_for('admin_update_settings') }}">
+                <div class="dashboard-grid">
+                    <div class="dashboard-card">
+                        <h3>General Settings</h3>
+                        <div style="display: grid; gap: 1rem;">
+                            <div>
+                                <label>Application Name</label>
+                                <input type="text" name="app_name" value="{{ settings.app_name }}" required>
+                            </div>
+                            <div>
+                                <label>System Status</label>
+                                <select name="maintenance_mode">
+                                    <option value="false" {{ 'selected' if not settings.maintenance_mode }}>Normal Operation</option>
+                                    <option value="true" {{ 'selected' if settings.maintenance_mode }}>Maintenance Mode</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label>Allow New Registrations</label>
+                                <select name="allow_registrations">
+                                    <option value="true" {{ 'selected' if settings.allow_registrations }}>Enabled</option>
+                                    <option value="false" {{ 'selected' if not settings.allow_registrations }}>Disabled</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dashboard-card">
+                        <h3>Donation Settings</h3>
+                        <div style="display: grid; gap: 1rem;">
+                            <div>
+                                <label>Minimum Donation Amount (₹)</label>
+                                <input type="number" name="min_donation_amount" value="{{ settings.min_donation_amount }}" step="0.01" min="0" required>
+                            </div>
+                            <div>
+                                <label>Maximum File Upload Size (MB)</label>
+                                <input type="number" name="max_file_size" value="{{ settings.max_file_size }}" min="1" max="100" required>
+                            </div>
+                            <div>
+                                <label>Auto-verify NGOs</label>
+                                <select name="auto_verify_ngos">
+                                    <option value="false">Manual Verification Required</option>
+                                    <option value="true">Auto-verify New NGOs</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-card wide-card">
+                    <h3>Blockchain Configuration</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                        <div>
+                            <label>Ethereum Network</label>
+                            <select name="ethereum_network">
+                                <option value="sepolia" {{ 'selected' if config.ETHEREUM_NETWORK == 'sepolia' }}>Sepolia Testnet</option>
+                                <option value="mainnet">Mainnet</option>
+                                <option value="goerli">Goerli Testnet</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Web3 Provider URL</label>
+                            <input type="url" name="web3_provider" value="{{ config.WEB3_PROVIDER }}" required>
+                        </div>
+                        <div>
+                            <label>Smart Contract Address</label>
+                            <input type="text" name="contract_address" placeholder="0x..." pattern="^0x[a-fA-F0-9]{40}$">
+                        </div>
+                        <div>
+                            <label>Gas Price Strategy</label>
+                            <select name="gas_strategy">
+                                <option value="standard">Standard</option>
+                                <option value="fast">Fast</option>
+                                <option value="slow">Slow</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-card wide-card">
+                    <h3>Email Configuration</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                        <div>
+                            <label>SMTP Server</label>
+                            <input type="text" name="smtp_server" placeholder="smtp.gmail.com">
+                        </div>
+                        <div>
+                            <label>SMTP Port</label>
+                            <input type="number" name="smtp_port" placeholder="587" min="1" max="65535">
+                        </div>
+                        <div>
+                            <label>Email Username</label>
+                            <input type="email" name="email_username" placeholder="admin@example.com">
+                        </div>
+                        <div>
+                            <label>Email Password</label>
+                            <input type="password" name="email_password" placeholder="Enter password">
+                        </div>
+                        <div>
+                            <label>From Email</label>
+                            <input type="email" name="from_email" placeholder="noreply@ngo.local">
+                        </div>
+                        <div>
+                            <label>Use TLS</label>
+                            <select name="use_tls">
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Security Settings</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                        <div>
+                            <label>Session Timeout (minutes)</label>
+                            <input type="number" name="session_timeout" value="30" min="5" max="1440">
+                        </div>
+                        <div>
+                            <label>Max Login Attempts</label>
+                            <input type="number" name="max_login_attempts" value="5" min="1" max="10">
+                        </div>
+                        <div>
+                            <label>Password Min Length</label>
+                            <input type="number" name="password_min_length" value="8" min="4" max="32">
+                        </div>
+                        <div>
+                            <label>Enable Two-Factor Auth</label>
+                            <select name="enable_2fa">
+                                <option value="false">Disabled</option>
+                                <option value="true">Enabled</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Notification Settings</h3>
+                    <div style="display: grid; gap: 1rem;">
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <input type="checkbox" name="notify_new_donation" id="notify_new_donation" checked>
+                            <label for="notify_new_donation">Notify on new donations</label>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <input type="checkbox" name="notify_new_ngo" id="notify_new_ngo" checked>
+                            <label for="notify_new_ngo">Notify on new NGO registration</label>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <input type="checkbox" name="notify_expenditure" id="notify_expenditure" checked>
+                            <label for="notify_expenditure">Notify on expenditure uploads</label>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 1rem;">
+                            <input type="checkbox" name="notify_system_errors" id="notify_system_errors" checked>
+                            <label for="notify_system_errors">Notify on system errors</label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Backup Settings</h3>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1rem;">
+                        <div>
+                            <label>Auto Backup Frequency</label>
+                            <select name="backup_frequency">
+                                <option value="daily">Daily</option>
+                                <option value="weekly">Weekly</option>
+                                <option value="monthly">Monthly</option>
+                                <option value="disabled">Disabled</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Backup Retention (days)</label>
+                            <input type="number" name="backup_retention" value="30" min="1" max="365">
+                        </div>
+                        <div>
+                            <label>Backup Location</label>
+                            <input type="text" name="backup_location" placeholder="/backups">
+                        </div>
+                        <div>
+                            <label>Include File Uploads</label>
+                            <select name="backup_files">
+                                <option value="true">Yes</option>
+                                <option value="false">No</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="dashboard-card">
+                    <h3>Save Settings</h3>
+                    <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                        <button type="submit" class="btn btn-primary">💾 Save All Settings</button>
+                        <button type="button" class="btn btn-secondary" onclick="resetSettings()">🔄 Reset to Defaults</button>
+                        <button type="button" class="btn btn-info" onclick="exportSettings()">📤 Export Settings</button>
+                        <button type="button" class="btn btn-warning" onclick="testSettings()">🧪 Test Configuration</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</section>
+
+<script>
+function resetSettings() {
+    if (confirm('Are you sure you want to reset all settings to their default values? This action cannot be undone.')) {
+        // Reset form to default values
+        document.querySelector('form').reset();
+        alert('Settings have been reset to defaults. Click "Save All Settings" to apply.');
+    }
+}
+
+function exportSettings() {
+    const settings = {
+        app_name: document.querySelector('input[name="app_name"]').value,
+        maintenance_mode: document.querySelector('select[name="maintenance_mode"]').value,
+        allow_registrations: document.querySelector('select[name="allow_registrations"]').value,
+        min_donation_amount: document.querySelector('input[name="min_donation_amount"]').value,
+        max_file_size: document.querySelector('input[name="max_file_size"]').value,
+        ethereum_network: document.querySelector('select[name="ethereum_network"]').value,
+        web3_provider: document.querySelector('input[name="web3_provider"]').value,
+        session_timeout: document.querySelector('input[name="session_timeout"]').value,
+        backup_frequency: document.querySelector('select[name="backup_frequency"]').value
+    };
+    
+    const dataStr = JSON.stringify(settings, null, 2);
+    const dataBlob = new Blob([dataStr], {type: 'application/json'});
+    const url = URL.createObjectURL(dataBlob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'ngo_platform_settings.json';
+    link.click();
+    URL.revokeObjectURL(url);
+}
+
+function testSettings() {
+    alert('Testing configuration... This feature would verify database connection, email settings, and blockchain connectivity.');
+}
+
+// Auto-save feature (optional)
+let autoSaveTimer;
+const form = document.querySelector('form');
+form.addEventListener('input', function() {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(function() {
+        console.log('Settings changed - ready to save');
+    }, 2000);
+});
+
+// Validation
+form.addEventListener('submit', function(e) {
+    const minDonation = parseFloat(document.querySelector('input[name="min_donation_amount"]').value);
+    const maxFileSize = parseInt(document.querySelector('input[name="max_file_size"]').value);
+    
+    if (minDonation < 0) {
+        e.preventDefault();
+        alert('Minimum donation amount cannot be negative.');
+        return;
+    }
+    
+    if (maxFileSize < 1 || maxFileSize > 100) {
+        e.preventDefault();
+        alert('Maximum file size must be between 1 and 100 MB.');
+        return;
+    }
+    
+    // Show loading state
+    const submitBtn = form.querySelector('button[type="submit"]');
+    const originalText = submitBtn.textContent;
+    submitBtn.textContent = '⏳ Saving...';
+    submitBtn.disabled = true;
+    
+    // Reset button after 2 seconds (in case of slow response)
+    setTimeout(function() {
+        submitBtn.textContent = originalText;
+        submitBtn.disabled = false;
+    }, 2000);
+});
+</script>
+
+<style>
+.form-group {
+    margin-bottom: 1rem;
+}
+
+.form-group label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: #374151;
+}
+
+.form-group input,
+.form-group select {
+    width: 100%;
+    padding: 0.75rem;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font-size: 0.875rem;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.checkbox-group {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.checkbox-group input[type="checkbox"] {
+    width: auto;
+    margin: 0;
+}
+
+.checkbox-group label {
+    margin: 0;
+    font-weight: normal;
+}
+</style>
+{% endblock %}

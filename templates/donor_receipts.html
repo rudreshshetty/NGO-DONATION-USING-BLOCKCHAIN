@@ -1,0 +1,200 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<section class="module-page">
+    <div class="admin-layout container">
+        <aside class="sidebar" aria-label="Donor sidebar">
+            <div class="side-title">Donor Portal</div>
+            <nav>
+                <a href="{{ url_for('donor_dashboard') }}">🏠 Dashboard</a>
+                <a href="{{ url_for('donor_my_donations') }}">💝 My Donations</a>
+                <a class="active" href="{{ url_for('donor_receipts') }}">📜 Receipts</a>
+                <a href="{{ url_for('donor_saved_ngos') }}">❤️ Saved NGOs</a>
+                <a href="{{ url_for('donor_notifications') }}">🔔 Notifications</a>
+                <a href="{{ url_for('donor_settings') }}">⚙ Settings</a>
+                <form method="post" action="{{ url_for('logout') }}" style="margin-top:0.25rem;">
+                    <button type="submit" class="btn btn-secondary" style="width:100%; border-radius:12px; border:1px solid rgba(255,255,255,0.08); padding:0.6rem 0.75rem;">🚪 Logout</button>
+                </form>
+            </nav>
+        </aside>
+
+        <div class="main-content">
+            <div class="module-header">
+                <h2>Donation Receipts</h2>
+                <p>View and download receipts for all your donations.</p>
+            </div>
+
+            <div class="dashboard-card wide-card">
+                <h3>Donation Receipts</h3>
+                <style>
+                    .receipt-table {
+                        width: 100%;
+                        border-collapse: collapse;
+                        table-layout: fixed;
+                    }
+                    .receipt-table th,
+                    .receipt-table td {
+                        padding: 16px;
+                        border: 1px solid #e5e7eb;
+                        text-align: center;
+                        vertical-align: middle;
+                        word-wrap: break-word;
+                    }
+                    .receipt-table th:nth-child(1) { width: 14%; }
+                    .receipt-table th:nth-child(2) { width: 10%; }
+                    .receipt-table th:nth-child(3) { width: 12%; }
+                    .receipt-table th:nth-child(4) { width: 10%; }
+                    .receipt-table th:nth-child(5) { width: 10%; }
+                    .receipt-table th:nth-child(6) { width: 34%; }
+                    .receipt-actions {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 14px;
+                        align-items: center;
+                        justify-content: center;
+                    }
+                    .receipt-buttons {
+                        display: flex;
+                        gap: 10px;
+                        justify-content: center;
+                        flex-wrap: wrap;
+                    }
+                    .receipt-buttons a,
+                    .receipt-buttons button {
+                        padding: 10px 16px;
+                        border: none;
+                        border-radius: 10px;
+                        background: #4f46e5;
+                        color: white;
+                        text-decoration: none;
+                        cursor: pointer;
+                        font-weight: 600;
+                        white-space: nowrap;
+                    }
+                    .receipt-file-block {
+                        display: flex;
+                        flex-direction: column;
+                        gap: 8px;
+                        align-items: center;
+                        min-width: 160px;
+                    }
+                    .receipt-purpose {
+                        font-weight: 600;
+                        color: #111827;
+                    }
+                    .file-name {
+                        max-width: 180px;
+                        overflow-wrap: break-word;
+                        font-size: 14px;
+                        color: #444;
+                        text-align: center;
+                    }
+                </style>
+                <table class="data-table receipt-table">
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>NGO</th>
+                            <th>Donation</th>
+                            <th>Used</th>
+                            <th>Utilization</th>
+                            <th>Receipt Proof</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for donation in donations %}
+                            <tr>
+                                <td>{% if donation['created_at'] %}{{ donation['created_at'][:16].replace('T', ' ') }}{% else %}N/A{% endif %}</td>
+                                <td>{{ donation['ngo_name'] }}</td>
+                                <td>
+                                    {% if donation['payment_method'] == 'Ethereum' %}
+                                        {{ donation['amount'] }} ETH
+                                    {% else %}
+                                        ₹{{ donation['amount'] }}
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if donation['total_spent'] %}
+                                        ₹{{ donation['total_spent'] }}
+                                    {% else %}
+                                        ₹0
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if donation['amount']|float > 0 %}
+                                        {{ '%.1f'|format(donation['utilization_pct']|float) }}%
+                                    {% else %}
+                                        0%
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if donation.get('proofs') %}
+                                        <div class="receipt-actions">
+                                            {% for proof in donation.proofs %}
+                                                {% set proof_files = proof.get('bill_files') or ([proof.get('bill_file')] if proof.get('bill_file') else []) %}
+                                                <div class="receipt-purpose">Purpose: {{ proof.get('purpose', 'Not specified') }}</div>
+                                                <div class="receipt-buttons">
+                                                    {% for file in proof_files %}
+                                                        <div class="receipt-file-block">
+                                                            <a href="{{ url_for('uploaded_file', filename=file) }}" target="_blank" rel="noreferrer">📄 View</a>
+                                                            <a href="{{ url_for('uploaded_file', filename=file) }}" download>⬇ Download</a>
+                                                            <div class="file-name" title="{{ file }}">{{ file[:30] }}{% if file|length > 30 %}...{% endif %}</div>
+                                                        </div>
+                                                    {% endfor %}
+                                                </div>
+                                            {% endfor %}
+                                        </div>
+                                    {% else %}
+                                        <span class="text-muted">No receipt uploaded yet</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="dashboard-card">
+                <h3>Export Options</h3>
+                <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+                    <button type="button" class="btn btn-primary" onclick="exportAllReceipts()">
+                        📊 Export All Receipts
+                    </button>
+                    <button type="button" class="btn btn-secondary" onclick="exportCompletedReceipts()">
+                        ✅ Export Completed Only
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<script>
+function downloadReceipt(donationId) {
+    // Create a simple receipt for download
+    const receipt = {
+        id: donationId,
+        generated_at: new Date().toISOString(),
+        platform: 'NGO Donation Tracker'
+    };
+    
+    const blob = new Blob([JSON.stringify(receipt, null, 2)], {type: 'application/json'});
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `receipt_${donationId}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.URL.revokeObjectURL(url);
+}
+
+function exportAllReceipts() {
+    alert('Export all receipts feature coming soon!');
+}
+
+function exportCompletedReceipts() {
+    alert('Export completed receipts feature coming soon!');
+}
+</script>
+{% endblock %}
